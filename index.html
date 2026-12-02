@@ -29,6 +29,11 @@
 .rt-b[aria-pressed="true"] { background: var(--ink); color: var(--card); border-color: var(--ink); }
 @media (max-width: 480px) { .rt-b.n { min-width: 29px; padding: 0; } }
 @media (max-width: 480px) { .vtable .vplace { min-width: 128px; } .vtable th, .vtable td { padding: 8px 8px; } }
+.qt-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.qt-item > .row { flex: 1 1 300px; min-width: 0; }
+.qt { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; color: var(--ink-2); padding: 6px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+.qt b { color: var(--ink); }
+.qt input { width: 84px; font: inherit; font-weight: 650; color: var(--ink); background: var(--sunk); border: 1px solid var(--line); border-radius: 8px; padding: 4px 6px; text-align: right; }
 .sync-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
 .sync-dot[data-s="ok"] { background: #22a559; }
 .sync-dot[data-s="error"] { background: #d64545; }
@@ -328,9 +333,9 @@ ul.clean { margin: 0; padding-left: 18px; display: grid; gap: 5px; }
 .map-legend { position: absolute; left: 12px; bottom: 12px; background: color-mix(in srgb, var(--card) 92%, transparent); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; display: grid; gap: 4px; z-index: 2; }
 .map-legend span { display: inline-flex; align-items: center; gap: 6px; }
 .map-legend { max-width: 250px; }
-.mapwrap { --mpv: #1fa05a; --mpw: #b02ad0; --mpm: #e0a100; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mapwrap { --mpv: #3ddc84; --mpw: #d572f0; --mpm: #ffd23f; } }
-:root[data-theme="dark"] .mapwrap { --mpv: #3ddc84; --mpw: #d572f0; --mpm: #ffd23f; }
+.mapwrap { --mpv: #1fa05a; --mpw: #b02ad0; --mpm: #e0a100; --mpq: #e8408c; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mapwrap { --mpv: #3ddc84; --mpw: #d572f0; --mpm: #ffd23f; --mpq: #ff7ab8; } }
+:root[data-theme="dark"] .mapwrap { --mpv: #3ddc84; --mpw: #d572f0; --mpm: #ffd23f; --mpq: #ff7ab8; }
 .map-legend .dot { flex: none; }
 .mapwrap { --mp1: #7fb1e3; --mp2: #4d90d0; --mp3: #2a67ad; --mp4: #14407a; --mph: #ff7a1a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .mapwrap { --mp1: #d3e7fa; --mp2: #9bc8f0; --mp3: #62a8e6; --mp4: #3b84cf; --mph: #ff9a3d; } }
@@ -898,6 +903,18 @@ function dials() {
     <div><div class="eyebrow" style="margin-bottom:7px">Drive times from</div><div class="seg" role="group" aria-label="Drive times from">${ORIGINS.map((o) => `<button data-origin="${o[0]}" aria-pressed="${S.origin === o[0]}">${o[1]}</button>`).join("")}</div></div>
   </div>`;
 }
+/* ---------- quotes: price per person ---------- */
+function quoteRow(v) {
+  const q = (statusOf(v.id) || {}).q;
+  return `<div class="qt-item">${rowHTML(v)}<label class="qt"><span>Quote</span><b>$</b><input type="number" inputmode="decimal" min="0" step="any" data-quote="${v.id}" value="${q != null && q !== "" ? esc(String(q)) : ""}" placeholder="0" aria-label="Quote per person for ${esc(v.n)}"><span>per person</span></label></div>`;
+}
+function setQuote(vid, val) { const cur = statusOf(vid) || {}; put("status", vid, { ...cur, v: vid, q: val == null ? "" : val, u: Store.uid, t: Date.now() }); }
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (!t.dataset || !t.dataset.quote) return;
+  const n = parseFloat(t.value);
+  setQuote(t.dataset.quote, t.value.trim() === "" || !isFinite(n) ? null : Math.max(0, Math.round(n * 100) / 100));
+});
 /* ---------- visited places: scores out of 10 ---------- */
 const QUAL = [["entrance", "Entrance"], ["cocktail", "Cocktail hour"], ["wow", "Wow effect"], ["decor", "Decorations"], ["price", "Prices"], ["gut", "Gut feeling"], ["bridal", "Bridal suite"], ["food", "Food and bar"]];
 const NUMQ = QUAL.filter((q) => q[0] !== "bridal");
@@ -1183,7 +1200,7 @@ function listHTML() {
     const arr = items.filter((v) => { const s = (statusOf(v.id) || {}).s || ""; return g.includes(s); });
     if (!arr.length) return "";
     arr.sort((a, b) => heartsFor(b.id).length - heartsFor(a.id).length || est(a, S.N).L - est(b, S.N).L);
-    return `<div class="lst-group"><h2>${names[g[0]]}<span class="n num">${arr.length}</span></h2>${g[0] === "no" ? `<p class="lede" style="color:var(--muted);margin:0 0 8px">These never show in Explore, the map, search or Compare. Open one and tap Not interested again to bring it back.</p>` : ""}${arr.map(rowHTML).join("")}</div>`;
+    return `<div class="lst-group"><h2>${names[g[0]]}<span class="n num">${arr.length}</span></h2>${g[0] === "no" ? `<p class="lede" style="color:var(--muted);margin:0 0 8px">These never show in Explore, the map, search or Compare. Open one and tap Not interested again to bring it back.</p>` : ""}${arr.map((v) => (g[0] === "quote" ? quoteRow(v) : rowHTML(v))).join("")}</div>`;
   }).join("");
   const head = `<section class="wrap" style="padding-block:24px 10px"><div class="eyebrow">Our list</div><h1 class="display" style="font-size:clamp(28px,4vw,42px);margin-top:6px">The places you've picked</h1>
     <p class="lede" style="color:var(--ink-2);max-width:62ch">Everything either of you hearted, rated, noted or gave a status. Open a venue to change where it stands.</p>
@@ -1262,7 +1279,7 @@ function loadScript(src) { return new Promise((res, rej) => { if (document.query
 function mapHTML() {
   return `<section class="wrap" style="padding-block:20px 14px"><div class="results-head" style="margin:0"><h2 class="display" style="font-size:26px">On the map</h2><span class="cites num" id="map-count"></span><span class="spacer"></span><button class="btn small filters-btn" style="display:inline-flex" data-act="filters">${svg(I.filter)}Filters${activeChips().length ? ` (${activeChips().length})` : ""}</button></div></section>
     <section class="wrap"><div class="mapwrap" id="mapwrap"><div class="map-tools"><button class="btn small" data-zoom="mtl">Montreal</button><button class="btn small" data-zoom="all">Whole region</button></div>
-      <div class="map-legend">${[1, 2, 3, 4].map((t) => `<span><i class="dot" style="background:var(--mp${t})"></i>${"$".repeat(t)}</span>`).join("")}<span><i class="dot" style="background:var(--mpw)"></i>Hearted or want to visit</span><span><i class="dot" style="background:var(--mph)"></i>In progress or tour booked</span><span><i class="dot" style="background:var(--mpm)"></i>Maybe</span><span><i class="dot" style="background:var(--mpv)"></i>Visited</span></div>
+      <div class="map-legend">${[1, 2, 3, 4].map((t) => `<span><i class="dot" style="background:var(--mp${t})"></i>${"$".repeat(t)}</span>`).join("")}<span><i class="dot" style="background:var(--mpw)"></i>Hearted or want to visit</span><span><i class="dot" style="background:var(--mph)"></i>In progress or tour booked</span><span><i class="dot" style="background:var(--mpm)"></i>Maybe</span><span><i class="dot" style="background:var(--mpq)"></i>Quote in</span><span><i class="dot" style="background:var(--mpv)"></i>Visited</span></div>
       <div id="map-svg" style="width:100%;height:100%"><div class="empty" style="margin:60px auto;max-width:300px;border:0">Loading the map…</div></div><div id="map-card"></div></div>
       <p class="map-note">The map shows the venues that match your filters. Tap a dot to see it.</p></section>`;
 }
@@ -1307,8 +1324,9 @@ async function drawMap() {
   const wnt = (v) => (statusOf(v.id) || {}).s === "want" || heartsFor(v.id).length > 0;
   const act = (v) => ["progress", "tour"].includes((statusOf(v.id) || {}).s);
   const may = (v) => (statusOf(v.id) || {}).s === "maybe";
-  const rank = (v) => (vis(v) ? 4 : act(v) ? 3 : may(v) ? 2 : wnt(v) ? 1 : 0);
-  const color = (v) => (vis(v) ? "var(--mpv)" : act(v) ? "var(--mph)" : may(v) ? "var(--mpm)" : wnt(v) ? "var(--mpw)" : `var(--mp${tierOf(est(v, S.N))})`);
+  const qte = (v) => (statusOf(v.id) || {}).s === "quote";
+  const rank = (v) => (vis(v) || qte(v) ? 4 : act(v) ? 3 : may(v) ? 2 : wnt(v) ? 1 : 0);
+  const color = (v) => (vis(v) ? "var(--mpv)" : qte(v) ? "var(--mpq)" : act(v) ? "var(--mph)" : may(v) ? "var(--mpm)" : wnt(v) ? "var(--mpw)" : `var(--mp${tierOf(est(v, S.N))})`);
   const dots = g.append("g").selectAll("circle").data(list.slice().sort((a, b) => rank(a) - rank(b))).join("circle").attr("cx", (v) => proj([v.lng, v.lat])[0]).attr("cy", (v) => proj([v.lng, v.lat])[1]).attr("fill", color).attr("stroke", "var(--card)").style("cursor", "pointer");
   dots.append("title").text((v) => v.n);
   dots.on("click", (ev, v) => { ev.stopPropagation(); S.mapSel = v.id; mapCard(); });
